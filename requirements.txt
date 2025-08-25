@@ -1,8 +1,7 @@
 Django
 djangorestframework
 django-cors-headers
-mysqlclient
-gunicorn  # For production (optional)
-newrelic
-requests  # For testing
-djangorestframework-simplejwt
+channels
+channels-redis
+redis
+requests

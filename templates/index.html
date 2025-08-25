@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log Watcher - Real-time Log Monitoring</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 2.5em;
+        }
+        
+        .header p {
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+        }
+        
+        .controls {
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #1e7e34;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin-left: auto;
+            font-weight: bold;
+        }
+        
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .log-container {
+            padding: 20px;
+            height: 500px;
+            overflow-y: auto;
+            background: #1e1e1e;
+            color: #f8f8f2;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .log-line {
+            padding: 2px 0;
+            border-bottom: 1px solid #333;
+        }
+        
+        .log-line:last-child {
+            border-bottom: none;
+        }
+        
+        .log-line.new {
+            background: rgba(255, 255, 0, 0.1);
+            animation: highlight 2s ease-out;
+        }
+        
+        @keyframes highlight {
+            0% { background: rgba(255, 255, 0, 0.3); }
+            100% { background: rgba(255, 255, 0, 0.1); }
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .input-group input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 20px;
+            padding: 15px 20px;
+            background: #e9ecef;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .stat-label {
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📋 Log Watcher</h1>
+            <p>Real-time log file monitoring with WebSocket updates</p>
+        </div>
+        
+        <div class="controls">
+            <button class="btn btn-primary" onclick="getLastLines()">📄 Get Last Lines</button>
+            <button class="btn btn-success" onclick="startWatching()">▶️ Start Watching</button>
+            <button class="btn btn-danger" onclick="stopWatching()">⏹️ Stop Watching</button>
+            <button class="btn btn-secondary" onclick="clearLogs()">🗑️ Clear Display</button>
+            
+            <div class="input-group">
+                <input type="number" id="numLines" value="10" min="1" max="100" placeholder="Number of lines">
+                <button class="btn btn-primary" onclick="getLastLines()">Get</button>
+            </div>
+            
+            <div class="input-group">
+                <input type="text" id="newMessage" placeholder="Enter log message">
+                <button class="btn btn-success" onclick="appendMessage()">Add</button>
+            </div>
+            
+            <div class="status" id="connectionStatus">Disconnected</div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="lineCount">0</div>
+                <div class="stat-label">Lines Displayed</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="fileSize">0</div>
+                <div class="stat-label">File Size (bytes)</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="updateCount">0</div>
+                <div class="stat-label">Updates Received</div>
+            </div>
+        </div>
+        
+        <div class="log-container" id="logContainer">
+            <div class="log-line">Connecting to log watcher...</div>
+        </div>
+    </div>
+
+    <script>
+        let socket = null;
+        let isConnected = false;
+        let updateCount = 0;
+        
+        // Connect to WebSocket
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/logs/`;
+            
+            socket = new WebSocket(wsUrl);
+            
+            socket.onopen = function(event) {
+                console.log('WebSocket connected');
+                isConnected = true;
+                updateConnectionStatus('Connected', 'connected');
+                addLogLine('✅ Connected to log watcher', true);
+            };
+            
+            socket.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+            
+            socket.onclose = function(event) {
+                console.log('WebSocket disconnected');
+                isConnected = false;
+                updateConnectionStatus('Disconnected', 'disconnected');
+                addLogLine('❌ Disconnected from log watcher', true);
+                
+                // Try to reconnect after 5 seconds
+                setTimeout(connectWebSocket, 5000);
+            };
+            
+            socket.onerror = function(error) {
+                console.error('WebSocket error:', error);
+                addLogLine('❌ WebSocket error occurred', true);
+            };
+        }
+        
+        function handleWebSocketMessage(data) {
+            switch(data.type) {
+                case 'connection_status':
+                    addLogLine(`ℹ️ ${data.message}`, true);
+                    break;
+                    
+                case 'log_update':
+                    addLogLine(data.content, true);
+                    updateCount++;
+                    document.getElementById('updateCount').textContent = updateCount;
+                    break;
+                    
+                case 'last_lines':
+                    clearLogContainer();
+                    data.lines.forEach(line => {
+                        addLogLine(line, false);
+                    });
+                    document.getElementById('lineCount').textContent = data.count;
+                    break;
+                    
+                case 'watching_status':
+                    addLogLine(`📡 Watching status: ${data.status}`, true);
+                    break;
+                    
+                case 'error':
+                    addLogLine(`❌ Error: ${data.message}`, true);
+                    break;
+                    
+                default:
+                    console.log('Unknown message type:', data);
+            }
+        }
+        
+        function updateConnectionStatus(text, className) {
+            const statusEl = document.getElementById('connectionStatus');
+            statusEl.textContent = text;
+            statusEl.className = `status ${className}`;
+        }
+        
+        function addLogLine(content, isNew = false) {
+            const container = document.getElementById('logContainer');
+            const line = document.createElement('div');
+            line.className = `log-line ${isNew ? 'new' : ''}`;
+            line.textContent = content;
+            container.appendChild(line);
+            
+            // Auto-scroll to bottom
+            container.scrollTop = container.scrollHeight;
+            
+            // Update line count
+            const lines = container.querySelectorAll('.log-line');
+            document.getElementById('lineCount').textContent = lines.length;
+        }
+        
+        function clearLogContainer() {
+            const container = document.getElementById('logContainer');
+            container.innerHTML = '';
+        }
+        
+        function clearLogs() {
+            clearLogContainer();
+            updateCount = 0;
+            document.getElementById('updateCount').textContent = '0';
+            document.getElementById('lineCount').textContent = '0';
+        }
+        
+        function getLastLines() {
+            if (!isConnected) {
+                addLogLine('❌ Not connected to WebSocket', true);
+                return;
+            }
+            
+            const numLines = document.getElementById('numLines').value || 10;
+            socket.send(JSON.stringify({
+                type: 'get_last_lines',
+                num_lines: parseInt(numLines)
+            }));
+        }
+        
+        function startWatching() {
+            if (!isConnected) {
+                addLogLine('❌ Not connected to WebSocket', true);
+                return;
+            }
+            
+            socket.send(JSON.stringify({
+                type: 'start_watching'
+            }));
+        }
+        
+        function stopWatching() {
+            if (!isConnected) {
+                addLogLine('❌ Not connected to WebSocket', true);
+                return;
+            }
+            
+            socket.send(JSON.stringify({
+                type: 'stop_watching'
+            }));
+        }
+        
+        function appendMessage() {
+            const message = document.getElementById('newMessage').value.trim();
+            if (!message) {
+                alert('Please enter a message');
+                return;
+            }
+            
+            fetch('/api/logs/append/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    message: message
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    addLogLine(`❌ Error: ${data.error}`, true);
+                } else {
+                    addLogLine(`✅ Message appended: ${message}`, true);
+                    document.getElementById('newMessage').value = '';
+                }
+            })
+            .catch(error => {
+                addLogLine(`❌ Error: ${error.message}`, true);
+            });
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            connectWebSocket();
+            
+            // Get initial file status
+            fetch('/api/logs/file-status/')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.file_size !== undefined) {
+                        document.getElementById('fileSize').textContent = data.file_size;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error getting file status:', error);
+                });
+        });
+    </script>
+</body>
+</html>

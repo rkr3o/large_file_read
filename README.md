@@ -1,16 +1,39 @@
-# Browser Control Web Service - Django
+# Log Watcher - Real-time Log Monitoring Service
 
-A Django-based RESTful web service that allows you to interact with web browsers (Google Chrome, Mozilla Firefox, and Safari) on macOS. This project follows a clean architecture pattern with controllers, serializers, and views.
-
+A Django-based real-time log file monitoring service that provides WebSocket-based live updates, similar to the `tail -f` command in UNIX. This project follows a clean architecture pattern with controllers, serializers, and views.
 
 ## 🚀 Features
 
-- **Start Browser**: Launch a browser with a specific URL
-- **Stop Browser**: Terminate running browser processes
-- **Get Active Tab URL**: Retrieve the URL of the active tab in a browser
-- **Cleanup Browser**: Clear browser cache, history, and session data
+- **Real-time Log Monitoring**: Watch log files for changes in real-time
+- **WebSocket Support**: Live updates without page refresh
+- **HTTP API**: RESTful endpoints for log operations
+- **Web Interface**: Beautiful, responsive web client
+- **File Operations**: Get last N lines, append messages, create sample logs
+- **Multiple Client Support**: Handle multiple WebSocket connections
+- **Error Handling**: Comprehensive error handling and validation
 
+## 🏗️ Architecture
 
+This project follows the same clean architecture pattern as the browser control service:
+
+```
+├── apps/
+│   ├── controllers/     # Business logic
+│   ├── serializers/     # Data validation and formatting
+│   ├── views/          # HTTP request handling
+│   └── consumers.py    # WebSocket handling
+├── libs/
+│   └── log_watcher_utils.py  # Core log watching utilities
+├── constants/
+│   └── log_constants.py      # Configuration constants
+├── config/
+│   ├── settings.py     # Django settings
+│   ├── urls.py         # URL routing
+│   ├── asgi.py         # ASGI configuration
+│   └── routing.py      # WebSocket routing
+└── templates/
+    └── index.html      # Web client interface
+```
 
 ## 🚀 Quick Start
 
@@ -19,123 +42,115 @@ A Django-based RESTful web service that allows you to interact with web browsers
 pip install -r requirements.txt
 ```
 
-### 2. Setup Project
+### 2. Run Migrations
 ```bash
-python3 scripts/setup_and_test.py setup
+python manage.py migrate
 ```
 
-### 3. Run Server
+### 3. Start the Server
 ```bash
-python3 scripts/setup_and_test.py run
+python manage.py runserver
 ```
 
-### 4. Test Endpoints
-```bash
-python3 scripts/setup_and_test.py test
-```
+### 4. Access the Application
+- **Web Interface**: http://localhost:8000
+- **API Documentation**: http://localhost:8000/api-auth/
 
 ## 📡 API Endpoints
 
-### Start Browser
-```bash
-GET /start/?browser={browser}&url={url}
-```
+### HTTP API Endpoints
 
-**Parameters:**
-- `browser`: Browser name (`chrome`, `firefox`, `safari`)
-- `url`: URL to open
-
-**Example:**
+#### Get Last Lines
 ```bash
-curl "http://localhost:8000/start/?browser=chrome&url=https://www.google.com"
+GET /api/logs/last-lines/?num_lines=10
 ```
 
 **Response:**
 ```json
 {
-    "message": "Started chrome with URL: https://www.google.com",
-    "browser": "chrome",
-    "url": "https://www.google.com"
+    "lines": ["[2024-01-01 12:00:00] Log entry 1", "..."],
+    "count": 10,
+    "file_path": "/path/to/log.txt"
 }
 ```
 
-### Stop Browser
+#### Start Watching
 ```bash
-GET /stop/?browser={browser}
+GET /api/logs/start-watching/
 ```
 
-**Parameters:**
-- `browser`: Browser name (`chrome`, `firefox`, `safari`)
-
-**Example:**
+#### Stop Watching
 ```bash
-curl "http://localhost:8000/stop/?browser=chrome"
+GET /api/logs/stop-watching/
 ```
 
-**Response:**
+#### Get File Status
+```bash
+GET /api/logs/file-status/
+```
+
+#### Create Sample Log
+```bash
+POST /api/logs/create-sample/
+Content-Type: application/json
+
+{
+    "num_lines": 20
+}
+```
+
+#### Append Message
+```bash
+POST /api/logs/append/
+Content-Type: application/json
+
+{
+    "message": "New log entry"
+}
+```
+
+### WebSocket Endpoints
+
+#### Connect to WebSocket
+```javascript
+const socket = new WebSocket('ws://localhost:8000/ws/logs/');
+```
+
+#### WebSocket Messages
+
+**Get Last Lines:**
 ```json
 {
-    "message": "Stopped chrome browser",
-    "killed_pids": [12345, 12346]
+    "type": "get_last_lines",
+    "num_lines": 10
 }
 ```
 
-### Get Active Tab URL
-```bash
-GET /geturl/?browser={browser}
-```
-
-**Parameters:**
-- `browser`: Browser name (`chrome`, `firefox`, `safari`)
-
-**Example:**
-```bash
-curl "http://localhost:8000/geturl/?browser=chrome"
-```
-
-**Response:**
+**Start Watching:**
 ```json
 {
-    "browser": "chrome",
-    "active_url": "https://www.google.com"
+    "type": "start_watching"
 }
 ```
 
-### Cleanup Browser
-```bash
-GET /cleanup/?browser={browser}
-```
-
-**Parameters:**
-- `browser`: Browser name (`chrome`, `firefox`, `safari`)
-
-**Example:**
-```bash
-curl "http://localhost:8000/cleanup/?browser=chrome"
-```
-
-**Response:**
+**Stop Watching:**
 ```json
 {
-    "message": "Cleaned up chrome browser data",
-    "cleaned_items": [
-        "File: /Users/username/Library/Application Support/Google/Chrome/Default/Cookies",
-        "Directory: /Users/username/Library/Caches/Google/Chrome"
-    ]
+    "type": "stop_watching"
 }
 ```
 
-## 🧪 Testing
+## 🎯 Web Interface Features
 
-Run the test suite:
-```bash
-python3 manage.py test
-```
+The web interface provides:
 
-Or use the testing script:
-```bash
-python3 scripts/setup_and_test.py test
-```
+- **Real-time Updates**: Live log updates via WebSocket
+- **Interactive Controls**: Start/stop watching, get last lines
+- **Message Input**: Add new log entries
+- **Statistics**: Line count, file size, update count
+- **Responsive Design**: Works on desktop and mobile
+- **Auto-scroll**: Automatically scrolls to new entries
+- **Connection Status**: Shows WebSocket connection status
 
 ## 🔧 Development
 
@@ -145,35 +160,64 @@ python3 scripts/setup_and_test.py test
 2. **Reusability**: Utility functions in `libs/` can be shared across the application
 3. **Maintainability**: Constants are centralized and easy to update
 4. **Testability**: Each layer can be tested independently
-5. **Scalability**: Easy to add new apps following the same pattern
+5. **Scalability**: Easy to add new features following the same pattern
 
 ### Adding New Features
 
-1. **Add constants** in `constants/browser_constants.py`
-2. **Add utilities** in `libs/browser_utils.py`
-3. **Add business logic** in `apps/browser_control/controllers.py`
-4. **Add serializers** in `apps/browser_control/serializers.py`
-5. **Add views** in `apps/browser_control/views.py`
-6. **Add URLs** in `apps/browser_control/urls.py`
+1. **Add constants** in `constants/log_constants.py`
+2. **Add utilities** in `libs/log_watcher_utils.py`
+3. **Add business logic** in `apps/controllers/log_watcher_controller.py`
+4. **Add serializers** in `apps/serializers/log_watcher_serializer.py`
+5. **Add views** in `apps/views/log_watcher_views.py`
+6. **Add URLs** in `apps/urls.py`
 
-## 🐳 Docker Support
+## 🧪 Testing
 
-The project includes Docker support for deployment:
+### Manual Testing
+1. Start the server
+2. Open http://localhost:8000
+3. Click "Create Sample" to generate test logs
+4. Click "Start Watching" to begin real-time monitoring
+5. Use "Add Message" to append new log entries
+6. Watch real-time updates in the web interface
 
+### API Testing
 ```bash
-# Build the image
-docker build -t browser-control .
+# Get last 10 lines
+curl "http://localhost:8000/api/logs/last-lines/?num_lines=10"
 
-# Run the container
-docker run -p 8000:8000 browser-control
+# Create sample log
+curl -X POST "http://localhost:8000/api/logs/create-sample/" \
+     -H "Content-Type: application/json" \
+     -d '{"num_lines": 20}'
+
+# Append message
+curl -X POST "http://localhost:8000/api/logs/append/" \
+     -H "Content-Type: application/json" \
+     -d '{"message": "Test log entry"}'
 ```
+
+## 🔒 Security Considerations
+
+- Input validation for all parameters
+- File path validation to prevent directory traversal
+- WebSocket connection validation
+- Error handling for failed operations
+- CSRF exemption for API endpoints (consider adding authentication for production)
+
+## 🌐 Platform Support
+
+This implementation works on:
+- **macOS**: Full support with file watching
+- **Linux**: Full support with file watching
+- **Windows**: Basic support (file watching may have limitations)
 
 ## 📝 Error Handling
 
 All endpoints return appropriate HTTP status codes:
 
 - `200 OK`: Successful operation
-- `400 Bad Request`: Invalid parameters or unsupported browser
+- `400 Bad Request`: Invalid parameters or validation errors
 - `500 Internal Server Error`: Server-side errors
 
 Error responses follow a consistent format:
@@ -183,18 +227,12 @@ Error responses follow a consistent format:
 }
 ```
 
-## 🔒 Security Considerations
+## 🚀 Performance Optimizations
 
-- Input validation for browser names and URLs
-- Error handling for failed operations
-- CSRF exemption for API endpoints (consider adding authentication for production)
-
-## 🌐 Platform Support
-
-This implementation is specifically designed for macOS due to:
-- Use of `open -a` command for launching applications
-- AppleScript integration for browser interaction
-- macOS-specific file paths for browser data
+- **Efficient File Reading**: Uses file position tracking to read only new content
+- **Memory Management**: Processes large files in chunks
+- **WebSocket Optimization**: Broadcasts updates to all connected clients
+- **Threading**: File watching runs in a separate thread
 
 ## 📄 License
 
@@ -206,3 +244,22 @@ This project is for educational and development purposes.
 2. Add tests for new features
 3. Update documentation
 4. Use the established patterns (controllers, serializers, views)
+
+## 🔄 Migration from Java Spring Boot
+
+This Django implementation provides the same functionality as the original Java Spring Boot version:
+
+| Feature | Java Spring Boot | Django Python |
+|---------|------------------|---------------|
+| Real-time updates | WebSocket + STOMP | WebSocket + Channels |
+| File watching | Scheduled polling | Thread-based watching |
+| HTTP API | Spring REST | Django REST Framework |
+| Web client | SockJS + STOMP | Native WebSocket |
+| Architecture | MVC | MVC (Views/Controllers/Serializers) |
+
+The Django version offers:
+- **Simpler setup**: No JVM required
+- **Better performance**: Python's async capabilities
+- **Cleaner code**: Django's elegant patterns
+- **Easier deployment**: Standard Python deployment
+- **Rich ecosystem**: Django's extensive libraries

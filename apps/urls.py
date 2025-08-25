@@ -1,21 +1,21 @@
-from django.urls import include, path
-from apps.views.browser_views import (
-    StartBrowserView,
-    StopBrowserView,
-    GetActiveTabUrlView,
-    CleanupBrowserView,
-    BrowserStatusView
+from django.urls import path
+from apps.views.log_watcher_views import (
+    GetLastLinesView,
+    StartWatchingView,
+    StopWatchingView,
+    GetFileStatusView,
+    CreateSampleLogView,
+    AppendLogView
 )
 
-
-browser_urls = [
-    path("start/", StartBrowserView.as_view(), name="start-browser"),
-    path("stop/", StopBrowserView.as_view(), name="stop-browser"),
-    path("geturl/", GetActiveTabUrlView.as_view(), name="get-active-tab-url"),
-    path("cleanup/", CleanupBrowserView.as_view(), name="cleanup-browser"),
-    path("status/", BrowserStatusView.as_view(), name="browser-status"),
+# HTTP API URLs
+log_watcher_urls = [
+    path("last-lines/", GetLastLinesView.as_view(), name="get-last-lines"),
+    path("start-watching/", StartWatchingView.as_view(), name="start-watching"),
+    path("stop-watching/", StopWatchingView.as_view(), name="stop-watching"),
+    path("file-status/", GetFileStatusView.as_view(), name="file-status"),
+    path("create-sample/", CreateSampleLogView.as_view(), name="create-sample"),
+    path("append/", AppendLogView.as_view(), name="append-log"),
 ]
 
-urlpatterns = [
-    path("browser/", include((browser_urls, "browser"))),
-]
+urlpatterns = log_watcher_urls
